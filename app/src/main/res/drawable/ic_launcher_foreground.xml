@@ -5,22 +5,17 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Nimbus cloud mark, drawn inside the adaptive icon safe zone. -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M50,31.5m-15,0a15,15 0,1 0,30 0a15,15 0,1 0,-30 0" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M36,56m-11.5,0a11.5,11.5 0,1 0,23 0a11.5,11.5 0,1 0,-23 0" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M65.5,55m-12.5,0a12.5,12.5 0,1 0,25 0a12.5,12.5 0,1 0,-25 0" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M35,54.5h32.5a9,9 0,0 1,9 9v0a9,9 0,0 1,-9 9h-32.5a9,9 0,0 1,-9 -9v0a9,9 0,0 1,9 -9z" />
+    <!-- Back layer: the same cloud, offset up and to the right, translucent white. -->
+    <group
+        android:translateX="7"
+        android:translateY="-9">
+        <path
+            android:fillColor="#59FFFFFF"
+            android:pathData="M40,51 a15,15 0 1,1 30,0 a15,15 0 1,1 -30,0 Z M29,58 a11,11 0 1,1 22,0 a11,11 0 1,1 -22,0 Z M56,60 a12,12 0 1,1 24,0 a12,12 0 1,1 -24,0 Z M29,58 H80 V65 a7,7 0 0 1 -7,7 H36 a7,7 0 0 1 -7,-7 Z" />
+    </group>
 
-    <!-- A small slash of sky behind the cloud for character. -->
+    <!-- Front layer: solid white. -->
     <path
-        android:fillColor="#8FB4FF"
-        android:pathData="M44,71h26a4,4 0,0 1,0 8h-26a4,4 0,0 1,0 -8z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,51 a15,15 0 1,1 30,0 a15,15 0 1,1 -30,0 Z M29,58 a11,11 0 1,1 22,0 a11,11 0 1,1 -22,0 Z M56,60 a12,12 0 1,1 24,0 a12,12 0 1,1 -24,0 Z M29,58 H80 V65 a7,7 0 0 1 -7,7 H36 a7,7 0 0 1 -7,-7 Z" />
 </vector>

@@ -3,8 +3,8 @@
 A complete, modern Android web browser built with **Kotlin + Jetpack Compose** and the system
 **WebView**. Single activity, MVVM with `StateFlow`, DataStore persistence, and a fully custom
 UI — no Material 3 / Material 2 components and no Room, Hilt or kapt. All UI primitives
-(buttons, switches, sliders, dialogs, menus, icons) are written from scratch on top of Compose
-Foundation, UI and Animation.
+(buttons, switches, sliders, dialogs, menus) are written from scratch on top of Compose
+Foundation, UI and Animation, with [Lucide](https://lucide.dev) icons via `com.composables:icons-lucide`.
 
 ## Features
 
@@ -45,15 +45,17 @@ and a downloads manager screen.
 - Text size slider, clear browsing data (history / cookies / cache / site data), About.
 
 **Browser behavior**
-- Progress, title and favicon callbacks; custom offline / SSL / network error screens with
-  retry and go back.
+- Progress, title and favicon callbacks; offline / SSL / HTTP failures render the built-in
+  error document (loaded with `loadDataWithBaseURL`) instead of a blank page.
+- One navigation entry point (`TabManager.navigate`) drives both the tab state and the WebView;
+  a per-tab `pendingUrl` is loaded as soon as that tab's WebView is created.
 - External schemes (`tel:`, `mailto:`, `intent:`, …) handed to the system safely.
 - File uploads, fullscreen video, geolocation / camera / microphone permission prompts.
 - `target=_blank` and `window.open` open a new tab (and can be blocked).
 - Back button: page history first, then close the tab, then leave the app.
 - Edge-to-edge layout, IME aware, rotation and theme changes do not reload pages.
-- Background WebViews are saved (with their history) and destroyed on `onTrimMemory`, then
-  restored on demand.
+- Background WebViews are destroyed on `onTrimMemory` and reloaded from the tab's address when
+  the tab is selected again.
 
 ## Tech
 
@@ -98,8 +100,8 @@ app/src/main/java/com/nimbus/browser/
   ui/
     BrowserViewModel.kt
     BrowserRoot.kt
-    components/            tab strip, toolbar, menu, find bar, icons, primitives
-    screens/               start page, bookmarks, history, downloads, settings, error page
+    components/            tab strip, toolbar, menu, find bar, Lucide icon, primitives
+    screens/               start page, bookmarks, history, downloads, settings
     theme/                 custom colors, typography, shapes
   util/
 ```

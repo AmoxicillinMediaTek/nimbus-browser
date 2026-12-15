@@ -37,6 +37,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -44,10 +52,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.VenetianMask
+import com.composables.icons.lucide.X
 import com.nimbus.browser.data.model.Bookmark
-import com.nimbus.browser.ui.components.IconKind
 import com.nimbus.browser.ui.components.LetterBadge
-import com.nimbus.browser.ui.components.NimbusIcon
+import com.nimbus.browser.ui.components.LucideIcon
 import com.nimbus.browser.ui.components.NimbusIconButton
 import com.nimbus.browser.ui.components.NimbusText
 import com.nimbus.browser.ui.theme.NimbusTheme
@@ -68,6 +80,8 @@ fun StartPage(
     modifier: Modifier = Modifier,
 ) {
     val colors = NimbusTheme.colors
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     var query by remember { mutableStateOf("") }
     var now by remember { mutableStateOf(LocalDateTime.now()) }
 
@@ -87,10 +101,11 @@ fun StartPage(
 
     fun submit() {
         val text = query.trim()
-        if (text.isNotEmpty()) {
-            query = ""
-            onSubmit(text)
-        }
+        if (text.isEmpty()) return
+        query = ""
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        onSubmit(text)
     }
 
     Column(
@@ -119,10 +134,11 @@ fun StartPage(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                NimbusIcon(
-                    kind = IconKind.Incognito,
+                LucideIcon(
+                    icon = Lucide.VenetianMask,
+                    contentDescription = null,
                     tint = colors.incognito,
-                    modifier = Modifier.size(15.dp),
+                    size = 15.dp,
                 )
                 Spacer(Modifier.width(7.dp))
                 NimbusText(
@@ -162,10 +178,11 @@ fun StartPage(
                 .padding(start = 16.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NimbusIcon(
-                kind = IconKind.Search,
+            LucideIcon(
+                icon = Lucide.Search,
+                contentDescription = null,
                 tint = colors.textTertiary,
-                modifier = Modifier.size(18.dp),
+                size = 18.dp,
             )
             Spacer(Modifier.width(12.dp))
             Box(
@@ -193,13 +210,24 @@ fun StartPage(
                         imeAction = ImeAction.Go,
                     ),
                     keyboardActions = KeyboardActions(onGo = { submit() }),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown &&
+                                (event.key == Key.Enter || event.key == Key.NumPadEnter)
+                            ) {
+                                submit()
+                                true
+                            } else {
+                                false
+                            }
+                        },
                     decorationBox = { inner -> Box(Modifier.fillMaxWidth()) { inner() } },
                 )
             }
             if (query.isNotEmpty()) {
                 NimbusIconButton(
-                    kind = IconKind.Close,
+                    icon = Lucide.X,
                     contentDescription = "Clear",
                     onClick = { query = "" },
                     size = 30.dp,
@@ -208,7 +236,7 @@ fun StartPage(
                 )
             } else {
                 NimbusIconButton(
-                    kind = IconKind.ChevronRight,
+                    icon = Lucide.ArrowRight,
                     contentDescription = "Go",
                     onClick = { submit() },
                     size = 34.dp,
@@ -333,26 +361,41 @@ private fun ShortcutTile(
 
 @Composable
 fun NimbusLogo(size: Dp = 64.dp, modifier: Modifier = Modifier) {
-    val colors = NimbusTheme.colors
     Canvas(modifier = modifier.size(size)) {
-        val w = this.size.minDimension
+        val w = this.size.width
+        val h = this.size.height
         drawRoundRect(
-            brush = Brush.linearGradient(
-                colors = listOf(colors.accent, colors.incognito),
-                start = Offset(0f, 0f),
-                end = Offset(w, w),
+            brush = Brush.verticalGradient(
+                colors = listOf(Color(0xFF5BB8FF), Color(0xFF3D4FE0)),
+                startY = 0f,
+                endY = h,
             ),
             cornerRadius = CornerRadius(w * 0.28f),
         )
-        val white = Color.White
-        drawCircle(white, radius = w * 0.155f, center = Offset(w * 0.45f, w * 0.42f))
-        drawCircle(white, radius = w * 0.115f, center = Offset(w * 0.33f, w * 0.52f))
-        drawCircle(white, radius = w * 0.125f, center = Offset(w * 0.61f, w * 0.51f))
-        drawRoundRect(
-            color = white,
-            topLeft = Offset(w * 0.29f, w * 0.47f),
-            size = Size(w * 0.44f, w * 0.19f),
-            cornerRadius = CornerRadius(w * 0.095f),
+        val unit = w / 108f
+        // Same mark as the launcher icon: translucent cloud behind, solid cloud in front.
+        drawCloud(
+            unit = unit,
+            offsetX = 7f * unit,
+            offsetY = -9f * unit,
+            color = Color.White.copy(alpha = 0.35f),
         )
+        drawCloud(unit = unit, offsetX = 0f, offsetY = 0f, color = Color.White)
     }
+}
+
+/** The Nimbus cloud, drawn on the 108x108 grid used by the launcher foreground. */
+private fun DrawScope.drawCloud(unit: Float, offsetX: Float, offsetY: Float, color: Color) {
+    fun x(v: Float) = offsetX + v * unit
+    fun y(v: Float) = offsetY + v * unit
+    drawCircle(color, radius = 15f * unit, center = Offset(x(55f), y(51f)))
+    drawCircle(color, radius = 11f * unit, center = Offset(x(40f), y(58f)))
+    drawCircle(color, radius = 12f * unit, center = Offset(x(68f), y(60f)))
+    drawRect(
+        color = color,
+        topLeft = Offset(x(29f), y(58f)),
+        size = Size(51f * unit, 7f * unit),
+    )
+    drawCircle(color, radius = 7f * unit, center = Offset(x(36f), y(65f)))
+    drawCircle(color, radius = 7f * unit, center = Offset(x(73f), y(65f)))
 }
