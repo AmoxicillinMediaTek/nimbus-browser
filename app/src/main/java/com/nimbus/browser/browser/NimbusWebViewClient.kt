@@ -1,13 +1,13 @@
 package com.nimbus.browser.browser
 
 import android.graphics.Bitmap
+import android.net.http.SslError
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.webkit.SslError
 
 class NimbusWebViewClient(
     private val manager: TabManager,
@@ -31,16 +31,6 @@ class NimbusWebViewClient(
         manager.onPageFinished(tab, url.orEmpty(), view)
     }
 
-    override fun onReceivedTitle(view: WebView, title: String?) {
-        super.onReceivedTitle(view, title)
-        manager.onReceivedTitle(tab, title)
-    }
-
-    override fun onReceivedIcon(view: WebView, icon: Bitmap?) {
-        super.onReceivedIcon(view, icon)
-        if (icon != null) tab.favicon = icon
-    }
-
     override fun onReceivedError(
         view: WebView,
         request: WebResourceRequest,
@@ -58,9 +48,15 @@ class NimbusWebViewClient(
         }
     }
 
-    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-        handler.cancel()
-        manager.onSslError(tab, view, error.url ?: tab.url, error.primaryError)
+    override fun onReceivedSslError(
+        view: WebView?,
+        handler: SslErrorHandler?,
+        error: SslError?,
+    ) {
+        handler?.cancel()
+        if (view != null && error != null) {
+            manager.onSslError(tab, view, error.url ?: tab.url, error.primaryError)
+        }
     }
 
     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean =

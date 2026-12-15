@@ -4,10 +4,10 @@ import android.annotation.SuppressLint
 import android.content.ComponentCallbacks2
 import android.content.Context
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.CookieManager
-import android.webkit.SslError
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -60,7 +60,7 @@ class TabManager(
     var isRestored by mutableStateOf(false)
         private set
 
-    private var backgroundArgb: Int = 0xFFFFFFFF
+    private var backgroundArgb: Int = -0x1
     private var sessionJob: Job? = null
 
     val activeTab: Tab? get() = tabs.firstOrNull { it.id == activeTabId }
@@ -104,7 +104,6 @@ class TabManager(
     fun selectTab(tab: Tab) {
         if (!tabs.contains(tab)) return
         activeTabId = tab.id
-        ensureWebView(tab)
         refreshCookiePolicy()
         webViewGeneration++
         scheduleSessionSave()
@@ -126,7 +125,6 @@ class TabManager(
         if (activeTabId == tab.id) {
             val next = if (tabs.isEmpty()) null else tabs[index.coerceIn(0, tabs.lastIndex)]
             activeTabId = next?.id
-            if (next != null) ensureWebView(next)
         }
         refreshCookiePolicy()
         webViewGeneration++
@@ -139,7 +137,6 @@ class TabManager(
         tabs.removeAll(others)
         if (!tabs.contains(tab)) tabs.add(tab)
         activeTabId = tab.id
-        ensureWebView(tab)
         refreshCookiePolicy()
         webViewGeneration++
         scheduleSessionSave()
@@ -163,7 +160,6 @@ class TabManager(
         }
         val current = tabs.firstOrNull { it.id == session?.activeId } ?: tabs.first()
         activeTabId = current.id
-        ensureWebView(current)
         webViewGeneration++
         scheduleSessionSave()
     }
@@ -207,8 +203,6 @@ class TabManager(
         tab.favicon = null
         tab.hasLoadedContent = true
         tab.isLoading = true
-        val webView = ensureWebView(tab)
-        webView?.loadUrl(target)
         if (tab.id == activeTabId) webViewGeneration++
         scheduleSessionSave()
     }
@@ -258,7 +252,6 @@ class TabManager(
         }
         if (tab.showStartPage || tab.url.isBlank()) return
         tab.hasLoadedContent = false
-        ensureWebView(tab)
         if (tab.id == activeTabId) webViewGeneration++
     }
 
@@ -293,7 +286,6 @@ class TabManager(
             existing.loadUrl(tab.url)
         } else {
             tab.hasLoadedContent = false
-            ensureWebView(tab)
         }
         if (tab.id == activeTabId) webViewGeneration++
     }
@@ -391,7 +383,6 @@ class TabManager(
             webView.loadUrl(tab.url)
         }
         tab.webView = webView
-        webViewGeneration++
         return webView
     }
 
@@ -447,13 +438,15 @@ class TabManager(
         } catch (_: Exception) {
             // ignore
         }
-        webViewGeneration++
     }
 
-    /** Attaches the active tab's WebView and detaches everything else. */
+    /**
+     * Creates (if needed) and attaches the active tab's WebView, detaching every other child.
+     * WebViews are only ever created here, so they always belong to the attached Activity.
+     */
     fun syncActiveWebView(container: ViewGroup) {
         val active = activeTab
-        val target = active?.takeIf { !it.showStartPage }?.webView
+        val target = if (active == null || active.showStartPage) null else ensureWebView(active)
         for (index in container.childCount - 1 downTo 0) {
             val child = container.getChildAt(index)
             if (child !== target) container.removeViewAt(index)
