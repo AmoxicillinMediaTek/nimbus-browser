@@ -42,6 +42,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +59,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.Lucide
 import com.nimbus.browser.ui.theme.NimbusTheme
 
 /** Plain text primitive: BasicText with the Nimbus type scale and palette. */
@@ -84,14 +87,13 @@ fun NimbusText(
 
 @Composable
 fun NimbusIconButton(
-    kind: IconKind,
+    icon: ImageVector,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = NimbusTheme.colors.text,
     size: Dp = 40.dp,
-    iconSize: Dp = 22.dp,
-    strokeWidth: Dp = 1.7.dp,
+    iconSize: Dp = 20.dp,
     enabled: Boolean = true,
     background: Color = Color.Transparent,
     pressedBackground: Color = NimbusTheme.colors.surfaceSunken,
@@ -117,11 +119,11 @@ fun NimbusIconButton(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        NimbusIcon(
-            kind = kind,
+        LucideIcon(
+            icon = icon,
+            contentDescription = null,
             tint = if (enabled) tint else tint.copy(alpha = 0.4f),
-            modifier = Modifier.size(iconSize),
-            strokeWidth = strokeWidth,
+            size = iconSize,
         )
     }
 }
@@ -191,7 +193,12 @@ fun NimbusCheckbox(
         contentAlignment = Alignment.Center,
     ) {
         if (checked) {
-            NimbusIcon(IconKind.Check, colors.onAccent, Modifier.size(14.dp), strokeWidth = 2.4.dp)
+            LucideIcon(
+                icon = Lucide.Check,
+                contentDescription = null,
+                tint = colors.onAccent,
+                size = 14.dp,
+            )
         }
     }
 }
@@ -311,7 +318,7 @@ fun NimbusChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: IconKind? = null,
+    icon: ImageVector? = null,
 ) {
     val colors = NimbusTheme.colors
     val bg by animateColorAsState(
@@ -330,7 +337,7 @@ fun NimbusChip(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (icon != null) {
-            NimbusIcon(icon, fg, Modifier.size(15.dp))
+            LucideIcon(icon = icon, contentDescription = null, tint = fg, size = 15.dp)
         }
         NimbusText(text, style = NimbusTheme.type.label, color = fg, maxLines = 1)
     }

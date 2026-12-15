@@ -25,7 +25,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nimbus.browser.data.model.HistoryEntry
 import com.nimbus.browser.ui.components.EmptyState
-import com.nimbus.browser.ui.components.IconKind
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.X
 import com.nimbus.browser.ui.components.NimbusDialog
 import com.nimbus.browser.ui.components.NimbusIconButton
 import com.nimbus.browser.ui.components.NimbusPrimaryButton
@@ -68,7 +71,7 @@ fun HistoryScreen(
             onBack = onBack,
             actions = {
                 NimbusIconButton(
-                    kind = IconKind.Trash,
+                    icon = Lucide.Trash2,
                     contentDescription = "Clear history",
                     onClick = { confirmClear = true },
                     size = 40.dp,
@@ -82,7 +85,7 @@ fun HistoryScreen(
 
         if (filtered.isEmpty()) {
             EmptyState(
-                icon = IconKind.History,
+                icon = Lucide.History,
                 title = if (history.isEmpty()) "No history yet" else "Nothing found",
                 message = if (history.isEmpty()) {
                     "Pages you visit appear here (incognito tabs are never recorded)."
@@ -184,7 +187,7 @@ private fun HistoryRow(
             )
         }
         NimbusIconButton(
-            kind = IconKind.Close,
+            icon = Lucide.X,
             contentDescription = "Remove from history",
             onClick = onDelete,
             size = 32.dp,

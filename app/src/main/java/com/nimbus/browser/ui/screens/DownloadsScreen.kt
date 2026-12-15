@@ -26,8 +26,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nimbus.browser.data.DownloadItem
 import com.nimbus.browser.ui.components.EmptyState
-import com.nimbus.browser.ui.components.IconKind
-import com.nimbus.browser.ui.components.NimbusIcon
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RotateCw
+import com.composables.icons.lucide.Trash2
+import com.nimbus.browser.ui.components.LucideIcon
 import com.nimbus.browser.ui.components.NimbusIconButton
 import com.nimbus.browser.ui.components.NimbusText
 import com.nimbus.browser.ui.components.ScreenHeader
@@ -56,7 +59,7 @@ fun DownloadsScreen(
             onBack = onBack,
             actions = {
                 NimbusIconButton(
-                    kind = IconKind.Reload,
+                    icon = Lucide.RotateCw,
                     contentDescription = "Refresh",
                     onClick = onRefresh,
                     size = 40.dp,
@@ -67,7 +70,7 @@ fun DownloadsScreen(
 
         if (items.isEmpty()) {
             EmptyState(
-                icon = IconKind.Download,
+                icon = Lucide.Download,
                 title = "No downloads",
                 message = "Files you download from the web show up here.",
             )
@@ -114,7 +117,7 @@ private fun DownloadRow(
                     .background(colors.surfaceAlt),
                 contentAlignment = Alignment.Center,
             ) {
-                NimbusIcon(IconKind.Download, colors.accent, Modifier.size(17.dp))
+                LucideIcon(icon = Lucide.Download, contentDescription = null, tint = colors.accent, size = 17.dp)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -133,7 +136,7 @@ private fun DownloadRow(
                 )
             }
             NimbusIconButton(
-                kind = IconKind.Trash,
+                icon = Lucide.Trash2,
                 contentDescription = "Delete download",
                 onClick = onDelete,
                 size = 34.dp,

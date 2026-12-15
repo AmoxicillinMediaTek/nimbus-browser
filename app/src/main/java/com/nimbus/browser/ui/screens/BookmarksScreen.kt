@@ -26,12 +26,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.BookMarked
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.Folder
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Trash2
 import com.nimbus.browser.data.model.Bookmark
 import com.nimbus.browser.ui.components.EmptyState
-import com.nimbus.browser.ui.components.IconKind
 import com.nimbus.browser.ui.components.LetterBadge
+import com.nimbus.browser.ui.components.LucideIcon
 import com.nimbus.browser.ui.components.NimbusDialog
-import com.nimbus.browser.ui.components.NimbusIcon
 import com.nimbus.browser.ui.components.NimbusIconButton
 import com.nimbus.browser.ui.components.NimbusPrimaryButton
 import com.nimbus.browser.ui.components.NimbusText
@@ -83,7 +89,7 @@ fun BookmarksScreen(
             onBack = onBack,
             actions = {
                 NimbusIconButton(
-                    kind = IconKind.Plus,
+                    icon = Lucide.Plus,
                     contentDescription = "Add bookmark",
                     onClick = { adding = true },
                     size = 40.dp,
@@ -95,7 +101,7 @@ fun BookmarksScreen(
 
         if (filtered.isEmpty()) {
             EmptyState(
-                icon = IconKind.Bookmark,
+                icon = Lucide.BookMarked,
                 title = if (bookmarks.isEmpty()) "No bookmarks yet" else "Nothing found",
                 message = if (bookmarks.isEmpty()) {
                     "Tap the star in the menu to save a page, or add one with the plus button."
@@ -125,10 +131,11 @@ fun BookmarksScreen(
                                 .padding(top = 14.dp, bottom = 6.dp, start = 4.dp, end = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            NimbusIcon(
-                                kind = IconKind.Folder,
+                            LucideIcon(
+                                icon = Lucide.Folder,
+                                contentDescription = null,
                                 tint = colors.textTertiary,
-                                modifier = Modifier.size(14.dp),
+                                size = 14.dp,
                             )
                             Spacer(Modifier.width(8.dp))
                             NimbusText(
@@ -230,7 +237,7 @@ private fun BookmarkRow(
             )
         }
         NimbusIconButton(
-            kind = IconKind.External,
+            icon = Lucide.ExternalLink,
             contentDescription = "Open in new tab",
             onClick = onOpenNewTab,
             size = 34.dp,
@@ -238,7 +245,7 @@ private fun BookmarkRow(
             tint = colors.textSecondary,
         )
         NimbusIconButton(
-            kind = IconKind.Edit,
+            icon = Lucide.Pencil,
             contentDescription = "Edit bookmark",
             onClick = onEdit,
             size = 34.dp,
@@ -246,7 +253,7 @@ private fun BookmarkRow(
             tint = colors.textSecondary,
         )
         NimbusIconButton(
-            kind = IconKind.Trash,
+            icon = Lucide.Trash2,
             contentDescription = "Delete bookmark",
             onClick = onDelete,
             size = 34.dp,

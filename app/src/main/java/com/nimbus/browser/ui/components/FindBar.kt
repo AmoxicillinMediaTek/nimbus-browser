@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronUp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import com.nimbus.browser.ui.theme.NimbusTheme
 
 @Composable
@@ -49,26 +52,24 @@ fun FindBar(
             maxLines = 1,
         )
         NimbusIconButton(
-            kind = IconKind.ChevronRight,
+            icon = Lucide.ChevronUp,
             contentDescription = "Previous match",
             onClick = onPrevious,
-            modifier = Modifier.rotate(270f),
             size = 32.dp,
             iconSize = 16.dp,
             tint = colors.textSecondary,
         )
         NimbusIconButton(
-            kind = IconKind.ChevronRight,
+            icon = Lucide.ChevronDown,
             contentDescription = "Next match",
             onClick = onNext,
-            modifier = Modifier.rotate(90f),
             size = 32.dp,
             iconSize = 16.dp,
             tint = colors.textSecondary,
         )
         Spacer(Modifier.width(2.dp))
         NimbusIconButton(
-            kind = IconKind.Close,
+            icon = Lucide.X,
             contentDescription = "Close find bar",
             onClick = onClose,
             size = 32.dp,

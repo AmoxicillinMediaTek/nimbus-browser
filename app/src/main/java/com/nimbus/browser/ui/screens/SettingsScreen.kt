@@ -32,12 +32,19 @@ import com.nimbus.browser.data.model.HomePageMode
 import com.nimbus.browser.data.model.SearchEngine
 import com.nimbus.browser.data.model.Settings
 import com.nimbus.browser.data.model.ThemeMode
-import com.nimbus.browser.ui.components.IconKind
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Globe
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Monitor
+import com.composables.icons.lucide.Moon
+import com.composables.icons.lucide.Sun
+import com.composables.icons.lucide.Trash2
+import com.nimbus.browser.ui.components.LucideIcon
 import com.nimbus.browser.ui.components.NimbusCheckbox
 import com.nimbus.browser.ui.components.NimbusChip
 import com.nimbus.browser.ui.components.NimbusDialog
 import com.nimbus.browser.ui.components.NimbusDivider
-import com.nimbus.browser.ui.components.NimbusIcon
 import com.nimbus.browser.ui.components.NimbusPrimaryButton
 import com.nimbus.browser.ui.components.NimbusSlider
 import com.nimbus.browser.ui.components.NimbusSwitch
@@ -90,21 +97,21 @@ fun SettingsScreen(
                 ) {
                     ThemeOption(
                         label = "System",
-                        icon = IconKind.System,
+                        icon = Lucide.Monitor,
                         selected = settings.theme == ThemeMode.System,
                         onClick = { onTheme(ThemeMode.System) },
                         modifier = Modifier.weight(1f),
                     )
                     ThemeOption(
                         label = "Light",
-                        icon = IconKind.Sun,
+                        icon = Lucide.Sun,
                         selected = settings.theme == ThemeMode.Light,
                         onClick = { onTheme(ThemeMode.Light) },
                         modifier = Modifier.weight(1f),
                     )
                     ThemeOption(
                         label = "Dark",
-                        icon = IconKind.Moon,
+                        icon = Lucide.Moon,
                         selected = settings.theme == ThemeMode.Dark,
                         onClick = { onTheme(ThemeMode.Dark) },
                         modifier = Modifier.weight(1f),
@@ -236,7 +243,7 @@ fun SettingsScreen(
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    NimbusIcon(IconKind.Trash, colors.danger, Modifier.size(18.dp))
+                    LucideIcon(icon = Lucide.Trash2, contentDescription = null, tint = colors.danger, size = 18.dp)
                     Spacer(Modifier.width(12.dp))
                     NimbusText(
                         text = "Clear browsing data",
@@ -244,7 +251,7 @@ fun SettingsScreen(
                         style = NimbusTheme.type.bodyStrong,
                         color = colors.danger,
                     )
-                    NimbusIcon(IconKind.ChevronRight, colors.textTertiary, Modifier.size(16.dp))
+                    LucideIcon(icon = Lucide.ChevronRight, contentDescription = null, tint = colors.textTertiary, size = 16.dp)
                 }
             }
 
@@ -257,7 +264,7 @@ fun SettingsScreen(
                             .background(colors.accentSoft),
                         contentAlignment = Alignment.Center,
                     ) {
-                        NimbusIcon(IconKind.Globe, colors.accent, Modifier.size(22.dp))
+                        LucideIcon(icon = Lucide.Globe, contentDescription = null, tint = colors.accent, size = 22.dp)
                     }
                     Column(
                         modifier = Modifier
@@ -325,7 +332,7 @@ private fun SettingsSection(
 @Composable
 private fun ThemeOption(
     label: String,
-    icon: IconKind,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -339,10 +346,11 @@ private fun ThemeOption(
             .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        NimbusIcon(
-            kind = icon,
+        LucideIcon(
+            icon = icon,
+            contentDescription = null,
             tint = if (selected) colors.accent else colors.textSecondary,
-            modifier = Modifier.size(20.dp),
+            size = 20.dp,
         )
         NimbusText(
             text = label,

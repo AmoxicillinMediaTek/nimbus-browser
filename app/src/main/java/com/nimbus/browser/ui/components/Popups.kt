@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -75,7 +76,7 @@ fun MenuSurface(
 @Composable
 fun MenuRow(
     label: String,
-    icon: IconKind,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     tint: Color = NimbusTheme.colors.text,
@@ -91,7 +92,7 @@ fun MenuRow(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NimbusIcon(icon, iconTint, Modifier.size(18.dp), strokeWidth = 1.7.dp)
+        LucideIcon(icon = icon, contentDescription = null, tint = iconTint, size = 18.dp)
         Spacer(Modifier.width(14.dp))
         NimbusText(
             text = label,
@@ -106,7 +107,7 @@ fun MenuRow(
 
 @Composable
 fun MenuIconAction(
-    icon: IconKind,
+    icon: ImageVector,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -117,7 +118,7 @@ fun MenuIconAction(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         NimbusIconButton(
-            kind = icon,
+            icon = icon,
             contentDescription = label,
             onClick = onClick,
             size = 40.dp,
@@ -137,7 +138,7 @@ fun MenuIconAction(
 
 @Composable
 fun RoundIcon(
-    icon: IconKind,
+    icon: ImageVector,
     tint: Color,
     size: Dp = 32.dp,
     background: Color = Color.Transparent,
@@ -147,6 +148,6 @@ fun RoundIcon(
         modifier = Modifier.size(size).clip(CircleShape).background(background),
         contentAlignment = Alignment.Center,
     ) {
-        NimbusIcon(icon, tint, Modifier.size(iconSize))
+        LucideIcon(icon = icon, contentDescription = null, tint = tint, size = iconSize)
     }
 }

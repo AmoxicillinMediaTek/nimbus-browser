@@ -23,11 +23,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
 import com.nimbus.browser.ui.theme.NimbusTheme
 
 @Composable
@@ -45,7 +51,7 @@ fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NimbusIconButton(
-            kind = IconKind.ArrowLeft,
+            icon = Lucide.ArrowLeft,
             contentDescription = "Back",
             onClick = onBack,
             size = 40.dp,
@@ -86,7 +92,7 @@ fun SearchInput(
             .padding(start = 12.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NimbusIcon(IconKind.Search, colors.textTertiary, Modifier.size(15.dp))
+        LucideIcon(icon = Lucide.Search, contentDescription = null, tint = colors.textTertiary, size = 15.dp)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
             if (value.isEmpty()) {
@@ -117,7 +123,7 @@ fun SearchInput(
         }
         if (value.isNotEmpty()) {
             NimbusIconButton(
-                kind = IconKind.Close,
+                icon = Lucide.X,
                 contentDescription = "Clear search",
                 onClick = { onValueChange("") },
                 size = 26.dp,
@@ -155,7 +161,7 @@ fun LetterBadge(
 
 @Composable
 fun EmptyState(
-    icon: IconKind,
+    icon: ImageVector,
     title: String,
     message: String,
     modifier: Modifier = Modifier,
@@ -167,7 +173,7 @@ fun EmptyState(
             .padding(horizontal = 32.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        NimbusIcon(icon, colors.textTertiary, Modifier.size(42.dp), strokeWidth = 1.4.dp)
+        LucideIcon(icon = icon, contentDescription = null, tint = colors.textTertiary, size = 42.dp)
         NimbusText(
             text = title,
             modifier = Modifier.padding(top = 14.dp),
@@ -189,7 +195,7 @@ fun EmptyState(
 fun SettingNavRow(
     title: String,
     subtitle: String? = null,
-    icon: IconKind? = null,
+    icon: ImageVector? = null,
     onClick: () -> Unit,
 ) {
     val colors = NimbusTheme.colors
@@ -203,7 +209,7 @@ fun SettingNavRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            NimbusIcon(icon, colors.textSecondary, Modifier.size(18.dp))
+            LucideIcon(icon = icon, contentDescription = null, tint = colors.textSecondary, size = 18.dp)
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -212,6 +218,6 @@ fun SettingNavRow(
                 NimbusText(subtitle, style = NimbusTheme.type.caption, color = colors.textSecondary)
             }
         }
-        NimbusIcon(IconKind.ChevronRight, colors.textTertiary, Modifier.size(16.dp))
+        LucideIcon(icon = Lucide.ChevronRight, contentDescription = null, tint = colors.textTertiary, size = 16.dp)
     }
 }

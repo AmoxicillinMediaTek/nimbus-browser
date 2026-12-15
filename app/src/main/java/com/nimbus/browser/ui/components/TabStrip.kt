@@ -39,6 +39,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.composables.icons.lucide.Globe
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.VenetianMask
+import com.composables.icons.lucide.X
 import com.nimbus.browser.browser.Tab
 import com.nimbus.browser.ui.theme.NimbusTheme
 
@@ -95,7 +101,7 @@ fun TabStrip(
             contentAlignment = Alignment.Center,
         ) {
             NimbusIconButton(
-                kind = IconKind.Plus,
+                icon = Lucide.Plus,
                 contentDescription = "New tab",
                 onClick = onNewTab,
                 size = 32.dp,
@@ -153,11 +159,11 @@ private fun TabItem(
                     .clickable(onClick = onClose),
                 contentAlignment = Alignment.Center,
             ) {
-                NimbusIcon(
-                    kind = IconKind.Close,
+                LucideIcon(
+                    icon = Lucide.X,
+                    contentDescription = null,
                     tint = colors.textSecondary,
-                    modifier = Modifier.size(12.dp),
-                    strokeWidth = 2.2.dp,
+                    size = 12.dp,
                 )
             }
         }
@@ -173,7 +179,7 @@ private fun TabItem(
                 MenuSurface(width = 200.dp) {
                     MenuRow(
                         label = "Duplicate",
-                        icon = IconKind.Plus,
+                        icon = Lucide.Plus,
                         onClick = {
                             showMenu = false
                             onDuplicate()
@@ -181,7 +187,7 @@ private fun TabItem(
                     )
                     MenuRow(
                         label = "Close others",
-                        icon = IconKind.Close,
+                        icon = Lucide.X,
                         onClick = {
                             showMenu = false
                             onCloseOthers()
@@ -189,7 +195,7 @@ private fun TabItem(
                     )
                     MenuRow(
                         label = "Close tab",
-                        icon = IconKind.Trash,
+                        icon = Lucide.Trash2,
                         onClick = {
                             showMenu = false
                             onClose()
@@ -219,11 +225,11 @@ fun Favicon(tab: Tab, size: Dp = 16.dp) {
                 contentScale = ContentScale.Fit,
             )
         } else {
-            NimbusIcon(
-                kind = if (tab.incognito) IconKind.Incognito else IconKind.Globe,
+            LucideIcon(
+                icon = if (tab.incognito) Lucide.VenetianMask else Lucide.Globe,
+                contentDescription = null,
                 tint = if (tab.incognito) colors.incognito else colors.textTertiary,
-                modifier = Modifier.fillMaxSize(),
-                strokeWidth = 1.6.dp,
+                size = size,
             )
         }
     }
