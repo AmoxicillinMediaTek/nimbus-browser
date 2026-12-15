@@ -5,7 +5,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.net.Uri
 import android.net.http.SslError
-import android.os.Bundle
+import android.util.Log
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebSettings
@@ -28,9 +28,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 
+private const val NAV_TAG = "NimbusNav"
+
 /**
- * Owns the tab list and every WebView. Only the active tab is attached to a container; the rest
- * keep their state and are destroyed when the system is short on memory.
+ * Owns the tab list and every WebView. WebViews are created here (with the Activity context) and
+ * are attached to the window by [com.nimbus.browser.ui.components.WebViewHost]; only the active
+ * tab is ever attached.
  */
 class TabManager(
     private val appContext: Context,
@@ -53,14 +56,10 @@ class TabManager(
     var activeTabId by mutableStateOf<String?>(null)
         private set
 
-    /** Bumped when the active tab's WebView appears/disappears, so Compose can re-attach it. */
-    var webViewGeneration by mutableStateOf(0)
-        private set
-
     var isRestored by mutableStateOf(false)
         private set
 
-    private var backgroundArgb: Int = -0x1
+    private var pageBackgroundArgb: Int = -0x1
     private var sessionJob: Job? = null
 
     val activeTab: Tab? get() = tabs.firstOrNull { it.id == activeTabId }
@@ -85,8 +84,9 @@ class TabManager(
         hostRef = null
     }
 
-    fun setChromeBackground(argb: Int) {
-        backgroundArgb = argb
+    /** The page colour of the current theme: WebViews must never be left transparent. */
+    fun setPageBackground(argb: Int) {
+        pageBackgroundArgb = argb
         tabs.forEach { tab -> tab.webView?.setBackgroundColor(argb) }
     }
 
@@ -105,7 +105,6 @@ class TabManager(
         if (!tabs.contains(tab)) return
         activeTabId = tab.id
         refreshCookiePolicy()
-        webViewGeneration++
         scheduleSessionSave()
     }
 
@@ -127,7 +126,6 @@ class TabManager(
             activeTabId = next?.id
         }
         refreshCookiePolicy()
-        webViewGeneration++
         scheduleSessionSave()
     }
 
@@ -138,12 +136,11 @@ class TabManager(
         if (!tabs.contains(tab)) tabs.add(tab)
         activeTabId = tab.id
         refreshCookiePolicy()
-        webViewGeneration++
         scheduleSessionSave()
     }
 
     fun duplicateTab(tab: Tab): Tab =
-        createTab(url = if (tab.showStartPage) null else tab.url, incognito = tab.incognito, select = true)
+        createTab(url = if (tab.isStartPage) null else tab.url, incognito = tab.incognito, select = true)
 
     fun restore(session: PersistedSession?) {
         if (isRestored) return
@@ -160,7 +157,6 @@ class TabManager(
         }
         val current = tabs.firstOrNull { it.id == session?.activeId } ?: tabs.first()
         activeTabId = current.id
-        webViewGeneration++
         scheduleSessionSave()
     }
 
@@ -184,11 +180,17 @@ class TabManager(
     // Navigation
     // ---------------------------------------------------------------------------------------
 
-    fun loadUrl(tab: Tab, rawInput: String) {
+    /**
+     * Loads [url] in [tabId]. This is the single navigation entry point: it updates the tab state
+     * and the WebView together, so the content area never shows a page-less state.
+     */
+    fun navigate(tabId: String, url: String) {
+        val tab = tabs.firstOrNull { it.id == tabId } ?: return
         val settings = settingsRepository.snapshot()
-        var target = UrlUtils.normalize(rawInput, settings.searchEngine.template)
+        var target = UrlUtils.normalize(url, settings.searchEngine.template)
         if (target.isBlank()) return
-        tab.pageError = null
+        Log.d(NAV_TAG, "navigate(tab=${tab.id.take(8)}) -> $target")
+
         tab.pendingHttpsFallback = null
         if (settings.httpsFirst &&
             target.startsWith("http://", ignoreCase = true) &&
@@ -197,25 +199,34 @@ class TabManager(
             tab.pendingHttpsFallback = target
             target = UrlUtils.upgradeToHttps(target)
         }
-        tab.showStartPage = false
+
         tab.url = target
         tab.title = ""
         tab.favicon = null
-        tab.hasLoadedContent = true
+        tab.isErrorPage = false
+        tab.errorPageUrl = null
+        tab.isStartPage = false
+        tab.progress = 0.05f
         tab.isLoading = true
-        // A background tab is loaded when it is (re)attached; the active one loads right away.
-        val existing = tab.webView
-        if (existing != null) existing.loadUrl(target)
-        if (tab.id == activeTabId) webViewGeneration++
+
+        val view = tab.webView
+        if (view != null) {
+            tab.pendingUrl = null
+            Log.d(NAV_TAG, "loadUrl(existing webview) $target")
+            view.loadUrl(target)
+        } else {
+            // The host creates the WebView lazily; it is loaded right after creation.
+            tab.pendingUrl = target
+            Log.d(NAV_TAG, "queued for webview creation: $target")
+        }
         scheduleSessionSave()
     }
 
     fun goHome(tab: Tab) {
         val settings = settingsRepository.snapshot()
-        tab.pageError = null
         val homeUrl = settings.homepageUrl
         if (homeUrl.isBlank()) {
-            tab.showStartPage = true
+            tab.isStartPage = true
             tab.url = ""
             tab.title = ""
             tab.favicon = null
@@ -223,12 +234,13 @@ class TabManager(
             tab.canGoForward = false
             tab.isLoading = false
             tab.progress = 0f
-            tab.hasLoadedContent = false
-            tab.webView?.onPause()
-            if (tab.id == activeTabId) webViewGeneration++
+            tab.pendingUrl = null
+            tab.isErrorPage = false
+            tab.errorPageUrl = null
+            tab.webView?.stopLoading()
             scheduleSessionSave()
         } else {
-            loadUrl(tab, homeUrl)
+            navigate(tab.id, homeUrl)
         }
     }
 
@@ -247,15 +259,17 @@ class TabManager(
     }
 
     fun reload(tab: Tab) {
-        tab.pageError = null
+        if (tab.isErrorPage) {
+            navigate(tab.id, tab.url)
+            return
+        }
         val webView = tab.webView
         if (webView != null) {
             webView.reload()
             return
         }
-        if (tab.showStartPage || tab.url.isBlank()) return
-        tab.hasLoadedContent = false
-        if (tab.id == activeTabId) webViewGeneration++
+        if (tab.isStartPage || tab.url.isBlank()) return
+        tab.pendingUrl = tab.url
     }
 
     fun stopLoading(tab: Tab) {
@@ -279,40 +293,26 @@ class TabManager(
     }
 
     fun retry(tab: Tab) {
-        tab.pageError = null
         if (tab.url.isBlank()) {
             goHome(tab)
             return
         }
-        val existing = tab.webView
-        if (existing != null) {
-            existing.loadUrl(tab.url)
-        } else {
-            tab.hasLoadedContent = false
-        }
-        if (tab.id == activeTabId) webViewGeneration++
+        navigate(tab.id, tab.url)
     }
 
     fun shouldOverrideUrlLoading(tab: Tab, view: WebView, url: String): Boolean {
         if (url.isBlank()) return false
-        if (url.startsWith("about:", ignoreCase = true)) {
-            tab.url = url
-            return false
-        }
+        // http/https (and inline schemes) are always handled by the WebView itself.
         if (UrlUtils.isHttpUrl(url)) {
-            val settings = settingsRepository.snapshot()
-            if (settings.httpsFirst && url.startsWith("http://", ignoreCase = true) && !UrlUtils.isLocalHost(url)) {
-                val upgraded = UrlUtils.upgradeToHttps(url)
-                tab.pendingHttpsFallback = url
-                view.loadUrl(upgraded)
-                return true
-            }
             tab.url = url
+            tab.isErrorPage = false
+            tab.errorPageUrl = null
             return false
         }
-        if (url.startsWith("javascript:", ignoreCase = true) ||
+        if (url.startsWith("about:", ignoreCase = true) ||
             url.startsWith("data:", ignoreCase = true) ||
-            url.startsWith("blob:", ignoreCase = true)
+            url.startsWith("blob:", ignoreCase = true) ||
+            url.startsWith("javascript:", ignoreCase = true)
         ) {
             return false
         }
@@ -321,9 +321,9 @@ class TabManager(
         } catch (_: Exception) {
             return true
         }
-        val host = host ?: return false
+        val currentHost = host ?: return false
         return try {
-            host.onExternalUri(uri)
+            currentHost.onExternalUri(uri)
         } catch (_: Exception) {
             true
         }
@@ -333,14 +333,26 @@ class TabManager(
     // WebView lifecycle
     // ---------------------------------------------------------------------------------------
 
+    /**
+     * Returns the tab's WebView, creating it (with the Activity context) when needed and detaching
+     * it from any previous parent so it can be attached to the current host.
+     */
+    fun webViewFor(tab: Tab): WebView {
+        val view = tab.webView ?: createWebView(tab)
+        (view.parent as? ViewGroup)?.removeView(view)
+        view.onResume()
+        return view
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(tab: Tab): WebView {
+        Log.d(NAV_TAG, "create WebView tab=${tab.id.take(8)}")
         val webView = WebView(webContext)
         webView.layoutParams = ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT,
         )
-        webView.setBackgroundColor(backgroundArgb)
+        webView.setBackgroundColor(pageBackgroundArgb)
         webView.webViewClient = NimbusWebViewClient(this, tab)
         webView.webChromeClient = NimbusChromeClient(this, tab)
         webView.setFindListener { activeIndex, total, _ ->
@@ -367,31 +379,19 @@ class TabManager(
         }
         applySettings(webView, tab, settingsRepository.snapshot())
 
-        val saved = tab.savedState
-        var restored = false
-        if (saved != null) {
-            val state = try {
-                webView.restoreState(saved)
-            } catch (_: Exception) {
-                null
-            } finally {
-                tab.savedState = null
-            }
-            restored = state != null
-        }
-        if (!restored && !tab.showStartPage && tab.url.isNotBlank()) {
-            tab.hasLoadedContent = true
-            tab.isLoading = true
-            webView.loadUrl(tab.url)
-        }
         tab.webView = webView
+        val pending = tab.pendingUrl
+        tab.pendingUrl = null
+        val initial = when {
+            pending != null -> pending
+            !tab.isStartPage && tab.url.isNotBlank() -> tab.url
+            else -> null
+        }
+        if (initial != null) {
+            Log.d(NAV_TAG, "loadUrl(new webview) $initial")
+            webView.loadUrl(initial)
+        }
         return webView
-    }
-
-    private fun ensureWebView(tab: Tab): WebView? {
-        if (tab.showStartPage) return tab.webView
-        tab.webView?.let { return it }
-        return createWebView(tab)
     }
 
     fun applySettings(webView: WebView, tab: Tab, settings: Settings) {
@@ -405,8 +405,8 @@ class TabManager(
         ws.blockNetworkImage = false
         ws.setSupportMultipleWindows(true)
         ws.javaScriptCanOpenWindowsAutomatically = true
-        ws.useWideViewPort = desktop
-        ws.loadWithOverviewMode = desktop
+        ws.useWideViewPort = true
+        ws.loadWithOverviewMode = true
         ws.textZoom = settings.textZoom
         ws.mediaPlaybackRequiresUserGesture = false
         ws.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
@@ -418,7 +418,7 @@ class TabManager(
         ws.allowFileAccess = false
         ws.allowContentAccess = true
         ws.setNeedInitialFocus(true)
-        webView.setBackgroundColor(backgroundArgb)
+        webView.setBackgroundColor(pageBackgroundArgb)
         try {
             CookieManager.getInstance().setAcceptThirdPartyCookies(webView, !settings.blockThirdPartyCookies)
         } catch (_: Exception) {
@@ -442,36 +442,6 @@ class TabManager(
         }
     }
 
-    /**
-     * Creates (if needed) and attaches the active tab's WebView, detaching every other child.
-     * WebViews are only ever created here, so they always belong to the attached Activity.
-     */
-    fun syncActiveWebView(container: ViewGroup) {
-        val active = activeTab
-        val target = if (active == null || active.showStartPage) null else ensureWebView(active)
-        for (index in container.childCount - 1 downTo 0) {
-            val child = container.getChildAt(index)
-            if (child !== target) container.removeViewAt(index)
-        }
-        if (target != null) {
-            val parent = target.parent
-            if (parent is ViewGroup && parent !== container) parent.removeView(target)
-            if (target.parent == null) {
-                container.addView(
-                    target,
-                    ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    ),
-                )
-            }
-            target.onResume()
-        }
-        tabs.forEach { tab ->
-            if (tab !== active) tab.webView?.onPause()
-        }
-    }
-
     private fun refreshCookiePolicy() {
         val incognito = activeTab?.incognito == true
         try {
@@ -488,26 +458,35 @@ class TabManager(
     // ---------------------------------------------------------------------------------------
 
     fun onPageStarted(tab: Tab, url: String) {
-        if (url.isNotBlank() && !url.startsWith("about:", ignoreCase = true)) tab.url = url
+        Log.d(NAV_TAG, "onPageStarted tab=${tab.id.take(8)} $url")
+        if (tab.isErrorPage &&
+            url.isNotBlank() &&
+            !url.startsWith("data:", ignoreCase = true) &&
+            !url.startsWith("about:", ignoreCase = true) &&
+            url != tab.errorPageUrl
+        ) {
+            // A real navigation started from the generated error document.
+            tab.isErrorPage = false
+            tab.errorPageUrl = null
+        }
+        applyUrl(tab, url)
         tab.isLoading = true
-        tab.progress = 0.05f
-        tab.pageError = null
+        if (tab.progress <= 0f || tab.progress >= 1f) tab.progress = 0.05f
         updateNavigation(tab)
         scheduleSessionSave()
     }
 
     fun onPageFinished(tab: Tab, url: String, view: WebView) {
+        applyUrl(tab, url)
         tab.isLoading = false
         tab.progress = 1f
         if (tab.title.isBlank()) {
-            tab.title = view.title.orEmpty()
+            val pageTitle = view.title
+            if (!pageTitle.isNullOrBlank()) tab.title = pageTitle
         }
-        if (url.isNotBlank() && !url.startsWith("about:", ignoreCase = true)) tab.url = url
         updateNavigation(tab)
-        if (!tab.incognito) {
-            val title = tab.title
-            val pageUrl = tab.url
-            scope.launch { historyRepository.record(title, pageUrl) }
+        if (!tab.incognito && !tab.isErrorPage && UrlUtils.isHttpUrl(tab.url)) {
+            scope.launch { historyRepository.record(tab.title, tab.url) }
         }
         scheduleSessionSave()
     }
@@ -516,18 +495,33 @@ class TabManager(
         if (!title.isNullOrBlank()) tab.title = title
     }
 
-    fun onProgress(tab: Tab, progress: Int) {
+    fun onProgress(tab: Tab, view: WebView, progress: Int) {
+        applyUrl(tab, view.url.orEmpty())
         tab.progress = (progress / 100f).coerceIn(0f, 1f)
         tab.isLoading = progress < 100
+        if (tab.title.isBlank()) {
+            val pageTitle = view.title
+            if (!pageTitle.isNullOrBlank()) tab.title = pageTitle
+        }
+        updateNavigation(tab)
+    }
+
+    /** Ignore placeholder URLs so the address bar keeps the requested page. */
+    private fun applyUrl(tab: Tab, url: String) {
+        if (url.isBlank()) return
+        if (url.startsWith("about:", ignoreCase = true)) return
+        if (url.startsWith("data:", ignoreCase = true)) return
+        tab.url = url
     }
 
     fun updateNavigation(tab: Tab) {
         val webView = tab.webView
-        tab.canGoBack = webView?.canGoBack() ?: false
-        tab.canGoForward = webView?.canGoForward() ?: false
+        tab.canGoBack = webView?.canGoBack() == true
+        tab.canGoForward = webView?.canGoForward() == true
     }
 
     fun onMainFrameError(tab: Tab, view: WebView, url: String, errorCode: Int, description: String) {
+        Log.d(NAV_TAG, "onReceivedError main frame code=$errorCode '$description' $url")
         val fallback = tab.pendingHttpsFallback
         if (fallback != null && UrlUtils.upgradeToHttps(fallback) == url) {
             tab.pendingHttpsFallback = null
@@ -542,20 +536,101 @@ class TabManager(
             errorCode == WebViewClient.ERROR_TIMEOUT ||
             errorCode == WebViewClient.ERROR_IO ||
             errorCode == WebViewClient.ERROR_UNKNOWN
-        tab.pageError = PageError(
-            kind = if (offline) PageErrorKind.Offline else PageErrorKind.Network,
+        showErrorPage(
+            tab = tab,
+            view = view,
+            url = url,
             title = if (offline) "Can't reach this page" else "This page didn't load",
             message = if (offline) {
                 "Check your internet connection and try again. If you're online, the site may be temporarily unavailable."
             } else {
                 description.ifBlank { "The page could not be loaded." }
             },
-            url = url,
-            detail = description,
         )
     }
 
+    fun onHttpError(tab: Tab, view: WebView, url: String, statusCode: Int, reason: String) {
+        Log.d(NAV_TAG, "onReceivedHttpError $statusCode '$reason' $url")
+        if (statusCode < 400) return
+        tab.isLoading = false
+        tab.progress = 1f
+        showErrorPage(
+            tab = tab,
+            view = view,
+            url = url,
+            title = "HTTP $statusCode",
+            message = "The server returned ${reason.ifBlank { "an error" }} ($statusCode).",
+        )
+    }
+
+    /** Renders the built-in error document so a failed navigation is never a blank screen. */
+    private fun showErrorPage(
+        tab: Tab,
+        view: WebView,
+        url: String,
+        title: String,
+        message: String,
+        canRetry: Boolean = true,
+    ) {
+        tab.isErrorPage = true
+        tab.errorPageUrl = url
+        tab.title = title
+        updateNavigation(tab)
+        val base = url.takeIf { UrlUtils.isHttpUrl(it) }
+        val html = errorHtml(title, message, url, canRetry)
+        view.loadDataWithBaseURL(base, html, "text/html", "UTF-8", null)
+    }
+
+    private fun isDarkBackground(): Boolean {
+        val r = (pageBackgroundArgb shr 16) and 0xFF
+        val g = (pageBackgroundArgb shr 8) and 0xFF
+        val b = pageBackgroundArgb and 0xFF
+        return (0.299 * r + 0.587 * g + 0.114 * b) < 128
+    }
+
+    private fun errorHtml(title: String, message: String, url: String, canRetry: Boolean): String {
+        val dark = isDarkBackground()
+        val bg = if (dark) "#0E1014" else "#F4F5F8"
+        val fg = if (dark) "#ECEEF4" else "#11141B"
+        val muted = if (dark) "#9AA3B5" else "#596274"
+        val accent = if (dark) "#6C9BFF" else "#2B6CF6"
+        val border = if (dark) "#262C36" else "#E1E5EE"
+        val safeTitle = escapeHtml(title)
+        val safeMessage = escapeHtml(message)
+        val safeUrl = escapeHtml(url)
+        val retry = if (canRetry && url.isNotBlank()) {
+            "<a href=\"$safeUrl\">Try again</a>"
+        } else {
+            ""
+        }
+        return "<!DOCTYPE html><html><head>" +
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+            "<title>$safeTitle</title><style>" +
+            "html,body{margin:0;height:100%}" +
+            "body{background:$bg;color:$fg;font-family:Roboto,system-ui,sans-serif;" +
+            "display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}" +
+            ".wrap{max-width:420px}" +
+            ".mark{width:64px;height:64px;border-radius:20px;margin:0 auto 20px;border:2px solid $border;" +
+            "color:$muted;font-size:30px;font-weight:300;line-height:60px}" +
+            "h1{font-size:22px;margin:0 0 10px;font-weight:600}" +
+            "p{font-size:15px;line-height:1.5;color:$muted;margin:0 0 14px}" +
+            "code{display:block;font-size:12px;color:$muted;word-break:break-all}" +
+            "a{display:inline-block;margin-top:20px;padding:10px 18px;border-radius:12px;" +
+            "background:$accent;color:#fff;text-decoration:none;font-size:14px}" +
+            "</style></head><body><div class=\"wrap\">" +
+            "<div class=\"mark\">!</div>" +
+            "<h1>$safeTitle</h1><p>$safeMessage</p><code>$safeUrl</code>$retry" +
+            "</div></body></html>"
+    }
+
+    private fun escapeHtml(text: String): String = text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+
     fun onSslError(tab: Tab, view: WebView, url: String, primaryError: Int) {
+        Log.d(NAV_TAG, "onReceivedSslError code=$primaryError $url")
         tab.isLoading = false
         tab.progress = 1f
         val message = when (primaryError) {
@@ -567,16 +642,18 @@ class TabManager(
             SslError.SSL_INVALID -> "The certificate is malformed or invalid."
             else -> "There is a problem with this site's security certificate."
         }
-        tab.pageError = PageError(
-            kind = PageErrorKind.Ssl,
+        showErrorPage(
+            tab = tab,
+            view = view,
+            url = url,
             title = "Your connection is not private",
             message = message,
-            url = url,
             canRetry = false,
         )
     }
 
     fun onRenderProcessGone(tab: Tab): Boolean {
+        Log.d(NAV_TAG, "onRenderProcessGone tab=${tab.id.take(8)}")
         val webView = tab.webView
         if (webView != null) {
             (webView.parent as? ViewGroup)?.removeView(webView)
@@ -588,13 +665,9 @@ class TabManager(
         }
         tab.webView = null
         tab.isLoading = false
-        tab.pageError = PageError(
-            kind = PageErrorKind.Renderer,
-            title = "Something went wrong",
-            message = "The page stopped responding. Reload it to continue.",
-            url = tab.url,
-        )
-        webViewGeneration++
+        tab.progress = 0f
+        // The host creates a fresh WebView for this epoch and reloads the tab's address.
+        tab.webViewEpoch++
         return true
     }
 
@@ -664,33 +737,10 @@ class TabManager(
     fun onTrimMemory(level: Int) {
         if (level < ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return
         val active = activeTab
-        tabs.forEach { tab ->
-            if (tab === active) return@forEach
-            val webView = tab.webView ?: return@forEach
-            val bundle = Bundle()
-            try {
-                webView.saveState(bundle)
-                tab.savedState = bundle
-            } catch (_: Exception) {
-                tab.savedState = null
-            }
-            (webView.parent as? ViewGroup)?.removeView(webView)
-            try {
-                webView.stopLoading()
-                webView.setFindListener(null)
-                webView.setDownloadListener(null)
-                webView.webChromeClient = null
-                webView.webViewClient = WebViewClient()
-                webView.destroy()
-            } catch (_: Exception) {
-                // ignore
-            }
-            tab.webView = null
-            tab.isLoading = false
-            tab.progress = 0f
-            updateNavigation(tab)
-            webViewGeneration++
-        }
+        val inactive = tabs.filter { it !== active && it.webView != null }
+        if (inactive.isEmpty()) return
+        Log.d(NAV_TAG, "releasing ${inactive.size} background WebView(s)")
+        inactive.forEach { tab -> destroyWebView(tab) }
     }
 
     fun releaseAll() {

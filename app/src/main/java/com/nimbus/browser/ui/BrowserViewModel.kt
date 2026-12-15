@@ -2,6 +2,7 @@ package com.nimbus.browser.ui
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.compose.runtime.getValue
@@ -130,13 +131,23 @@ class BrowserViewModel(
 
     fun submit(text: String) {
         val tab = tabManager.activeTab ?: tabManager.createTab()
-        tabManager.loadUrl(tab, text)
+        val query = text.trim()
+        if (query.isEmpty()) return
+        Log.d("NimbusNav", "submit(\"$query\") tab=${tab.id.take(8)}")
+        val url = UrlUtils.normalize(query, settings.value.searchEngine.template)
+        if (url.isBlank()) return
+        Log.d("NimbusNav", "resolved -> $url")
+        tabManager.navigate(tab.id, url)
         _overlay.value = Overlay.Browser
         closeFind()
     }
 
     fun submitInTab(tab: Tab, text: String) {
-        tabManager.loadUrl(tab, text)
+        val query = text.trim()
+        if (query.isEmpty()) return
+        val url = UrlUtils.normalize(query, settings.value.searchEngine.template)
+        if (url.isBlank()) return
+        tabManager.navigate(tab.id, url)
     }
 
     fun goHome() {
@@ -174,7 +185,9 @@ class BrowserViewModel(
     }
 
     fun openInNewTab(url: String, incognito: Boolean = false) {
-        tabManager.createTab(url = url, incognito = incognito, select = true)
+        val normalized = UrlUtils.normalize(url, settings.value.searchEngine.template)
+        if (normalized.isBlank()) return
+        tabManager.createTab(url = normalized, incognito = incognito, select = true)
         _overlay.value = Overlay.Browser
     }
 
@@ -240,7 +253,7 @@ class BrowserViewModel(
     fun toggleBookmark() {
         val tab = tabManager.activeTab ?: return
         val url = tab.url
-        if (url.isBlank() || tab.showStartPage) {
+        if (url.isBlank() || tab.isStartPage) {
             message("Open a page first")
             return
         }
@@ -295,7 +308,7 @@ class BrowserViewModel(
 
     fun openHistoryEntry(entry: HistoryEntry) {
         val tab = tabManager.activeTab ?: tabManager.createTab()
-        tabManager.loadUrl(tab, entry.url)
+        tabManager.navigate(tab.id, entry.url)
         _overlay.value = Overlay.Browser
     }
 
@@ -304,7 +317,7 @@ class BrowserViewModel(
             openInNewTab(bookmark.url)
         } else {
             val tab = tabManager.activeTab ?: tabManager.createTab()
-            tabManager.loadUrl(tab, bookmark.url)
+            tabManager.navigate(tab.id, bookmark.url)
             _overlay.value = Overlay.Browser
         }
     }

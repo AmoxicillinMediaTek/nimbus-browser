@@ -24,9 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -35,6 +41,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
+import com.composables.icons.lucide.Globe
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.House
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Menu
+import com.composables.icons.lucide.RotateCw
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.X
 import com.nimbus.browser.ui.BrowserSuggestion
 import com.nimbus.browser.ui.theme.NimbusTheme
 import com.nimbus.browser.util.UrlUtils
@@ -58,6 +73,7 @@ fun BrowserToolbar(
     val colors = NimbusTheme.colors
     val density = LocalDensity.current
     val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     val gapPx = with(density) { 6.dp.roundToPx() }
 
     var field by remember { mutableStateOf(TextFieldValue("")) }
@@ -76,9 +92,12 @@ fun BrowserToolbar(
 
     fun submit() {
         val value = field.text.trim()
-        focusManager.clearFocus()
+        if (value.isEmpty()) return
+        field = TextFieldValue(value, TextRange(value.length))
         focused = false
-        if (value.isNotEmpty()) onSubmit(value)
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        onSubmit(value)
     }
 
     Row(
@@ -89,7 +108,7 @@ fun BrowserToolbar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NimbusIconButton(
-            kind = IconKind.Home,
+            icon = Lucide.House,
             contentDescription = "Home",
             onClick = onHome,
             size = 38.dp,
@@ -109,11 +128,11 @@ fun BrowserToolbar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (field.text.isNotEmpty()) {
-                    NimbusIcon(
-                        kind = if (secure) IconKind.Lock else IconKind.Globe,
+                    LucideIcon(
+                        icon = if (secure) Lucide.Lock else Lucide.Globe,
+                        contentDescription = null,
                         tint = if (secure) colors.success else colors.textTertiary,
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 1.6.dp,
+                        size = 14.dp,
                     )
                     Spacer(Modifier.width(8.dp))
                 }
@@ -147,13 +166,23 @@ fun BrowserToolbar(
                                     field = field.copy(selection = TextRange(0, field.text.length))
                                 }
                                 focused = state.isFocused
+                            }
+                            .onPreviewKeyEvent { event ->
+                                if (event.type == KeyEventType.KeyDown &&
+                                    (event.key == Key.Enter || event.key == Key.NumPadEnter)
+                                ) {
+                                    submit()
+                                    true
+                                } else {
+                                    false
+                                }
                             },
                         decorationBox = { inner -> Box(Modifier.fillMaxWidth()) { inner() } },
                     )
                 }
                 if (field.text.isNotEmpty()) {
                     NimbusIconButton(
-                        kind = IconKind.Close,
+                        icon = Lucide.X,
                         contentDescription = "Clear address",
                         onClick = { field = TextFieldValue("") },
                         size = 28.dp,
@@ -162,7 +191,7 @@ fun BrowserToolbar(
                     )
                 }
                 NimbusIconButton(
-                    kind = if (isLoading) IconKind.Stop else IconKind.Reload,
+                    icon = if (isLoading) Lucide.X else Lucide.RotateCw,
                     contentDescription = if (isLoading) "Stop loading" else "Reload",
                     onClick = onReloadOrStop,
                     size = 28.dp,
@@ -191,10 +220,11 @@ fun BrowserToolbar(
                                     .padding(horizontal = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                NimbusIcon(
-                                    kind = if (suggestion.fromBookmarks) IconKind.Star else IconKind.History,
+                                LucideIcon(
+                                    icon = if (suggestion.fromBookmarks) Lucide.Star else Lucide.History,
+                                    contentDescription = null,
                                     tint = colors.textTertiary,
-                                    modifier = Modifier.size(16.dp),
+                                    size = 16.dp,
                                 )
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f)) {
@@ -223,7 +253,7 @@ fun BrowserToolbar(
         Spacer(Modifier.width(2.dp))
         Box {
             NimbusIconButton(
-                kind = IconKind.Menu,
+                icon = Lucide.Menu,
                 contentDescription = "Menu",
                 onClick = onMenuClick,
                 size = 38.dp,

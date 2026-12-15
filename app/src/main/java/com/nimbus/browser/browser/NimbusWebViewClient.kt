@@ -2,10 +2,12 @@ package com.nimbus.browser.browser
 
 import android.graphics.Bitmap
 import android.net.http.SslError
+import android.util.Log
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.SslErrorHandler
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 
@@ -37,15 +39,31 @@ class NimbusWebViewClient(
         error: WebResourceError,
     ) {
         super.onReceivedError(view, request, error)
-        if (request.isForMainFrame) {
-            manager.onMainFrameError(
-                tab = tab,
-                view = view,
-                url = request.url.toString(),
-                errorCode = error.errorCode,
-                description = error.description?.toString().orEmpty(),
-            )
-        }
+        if (!request.isForMainFrame) return
+        Log.d("NimbusNav", "onReceivedError isForMainFrame=true code=${error.errorCode}")
+        manager.onMainFrameError(
+            tab = tab,
+            view = view,
+            url = request.url.toString(),
+            errorCode = error.errorCode,
+            description = error.description?.toString().orEmpty(),
+        )
+    }
+
+    override fun onReceivedHttpError(
+        view: WebView,
+        request: WebResourceRequest,
+        errorResponse: WebResourceResponse,
+    ) {
+        super.onReceivedHttpError(view, request, errorResponse)
+        if (!request.isForMainFrame) return
+        manager.onHttpError(
+            tab = tab,
+            view = view,
+            url = request.url.toString(),
+            statusCode = errorResponse.statusCode,
+            reason = errorResponse.reasonPhrase.orEmpty(),
+        )
     }
 
     override fun onReceivedSslError(

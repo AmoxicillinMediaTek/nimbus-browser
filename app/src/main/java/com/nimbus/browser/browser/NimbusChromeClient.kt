@@ -19,7 +19,7 @@ class NimbusChromeClient(
 ) : WebChromeClient() {
 
     override fun onProgressChanged(view: WebView, newProgress: Int) {
-        manager.onProgress(tab, newProgress)
+        manager.onProgress(tab, view, newProgress)
     }
 
     override fun onReceivedTitle(view: WebView, title: String?) {

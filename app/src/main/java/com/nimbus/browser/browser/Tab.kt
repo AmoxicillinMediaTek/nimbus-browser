@@ -1,29 +1,12 @@
 package com.nimbus.browser.browser
 
 import android.graphics.Bitmap
-import android.os.Bundle
 import android.webkit.WebView
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nimbus.browser.util.UrlUtils
 import java.util.UUID
-
-enum class PageErrorKind {
-    Offline,
-    Ssl,
-    Network,
-    Renderer,
-}
-
-data class PageError(
-    val kind: PageErrorKind,
-    val title: String,
-    val message: String,
-    val url: String,
-    val canRetry: Boolean = true,
-    val detail: String = "",
-)
 
 /**
  * One browser tab. Holds Compose state so the strip and toolbar recompose on their own, plus the
@@ -41,20 +24,30 @@ class Tab(
     var progress by mutableStateOf(0f)
     var canGoBack by mutableStateOf(false)
     var canGoForward by mutableStateOf(false)
-    var showStartPage by mutableStateOf(initialUrl.isNullOrBlank())
-    var pageError by mutableStateOf<PageError?>(null)
+
+    /** True while the built-in Compose start page is shown instead of the WebView. */
+    var isStartPage by mutableStateOf(initialUrl.isNullOrBlank())
+
     var desktopOverride by mutableStateOf<Boolean?>(null)
     var findIndex by mutableStateOf(-1)
     var findCount by mutableStateOf(0)
 
-    /** True once a URL has ever been handed to the WebView (so lazy restore knows to load). */
-    var hasLoadedContent: Boolean = !initialUrl.isNullOrBlank()
-
     /** Set while an https-first upgrade is in flight, so a failure can fall back to http. */
     var pendingHttpsFallback: String? = null
 
+    /** URL waiting for its WebView to be created; loaded right after creation. */
+    internal var pendingUrl: String? = initialUrl?.takeIf { it.isNotBlank() }
+
+    /** True while the WebView shows the generated "page failed" document. */
+    internal var isErrorPage: Boolean = false
+
+    /** Address that produced the generated error document, if any. */
+    internal var errorPageUrl: String? = null
+
     internal var webView: WebView? = null
-    internal var savedState: Bundle? = null
+
+    /** Bumped when the WebView must be replaced (renderer crash), so the host re-creates it. */
+    internal var webViewEpoch by mutableStateOf(0)
 
     val displayTitle: String
         get() = when {

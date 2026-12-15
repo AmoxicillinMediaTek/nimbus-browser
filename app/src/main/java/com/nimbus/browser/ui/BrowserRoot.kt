@@ -30,13 +30,27 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.ArrowRight
+import com.composables.icons.lucide.Bookmark
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Globe
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Monitor
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.RotateCw
+import com.composables.icons.lucide.Settings
+import com.composables.icons.lucide.Share2
+import com.composables.icons.lucide.Star
+import com.composables.icons.lucide.TextSearch
+import com.composables.icons.lucide.VenetianMask
 import com.nimbus.browser.BuildConfig
 import com.nimbus.browser.browser.Tab
 import com.nimbus.browser.data.model.ThemeMode
 import com.nimbus.browser.ui.components.BrowserToolbar
 import com.nimbus.browser.ui.components.EmptyState
 import com.nimbus.browser.ui.components.FindBar
-import com.nimbus.browser.ui.components.IconKind
 import com.nimbus.browser.ui.components.LoadingBar
 import com.nimbus.browser.ui.components.MenuIconAction
 import com.nimbus.browser.ui.components.MenuRow
@@ -48,7 +62,6 @@ import com.nimbus.browser.ui.components.TabStrip
 import com.nimbus.browser.ui.components.WebViewHost
 import com.nimbus.browser.ui.screens.BookmarksScreen
 import com.nimbus.browser.ui.screens.DownloadsScreen
-import com.nimbus.browser.ui.screens.ErrorPage
 import com.nimbus.browser.ui.screens.HistoryScreen
 import com.nimbus.browser.ui.screens.SettingsScreen
 import com.nimbus.browser.ui.screens.StartPage
@@ -86,8 +99,8 @@ fun BrowserRoot(
             }
         }
 
-        LaunchedEffect(colors.background) {
-            vm.tabManager.setChromeBackground(colors.background.toArgb())
+        LaunchedEffect(colors.surface) {
+            vm.tabManager.setPageBackground(colors.surface.toArgb())
         }
 
         val activeTab = vm.activeTab
@@ -178,7 +191,7 @@ fun BrowserRoot(
                             onIncognito = { vm.newIncognitoTab() },
                         )
 
-                        activeTab.showStartPage -> StartPage(
+                        activeTab.isStartPage -> StartPage(
                             incognito = activeTab.incognito,
                             bookmarks = bookmarks,
                             onSubmit = { vm.submit(it) },
@@ -187,17 +200,11 @@ fun BrowserRoot(
                         )
 
                         else -> {
-                            WebViewHost(manager = vm.tabManager, modifier = Modifier.fillMaxSize())
-                            val error = activeTab.pageError
-                            if (error != null) {
-                                ErrorPage(
-                                    error = error,
-                                    onRetry = { vm.tabManager.retry(activeTab) },
-                                    onGoBack = {
-                                        if (!vm.handleBack()) vm.goHome()
-                                    },
-                                )
-                            }
+                            WebViewHost(
+                                manager = vm.tabManager,
+                                tab = activeTab,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
                 }
@@ -279,7 +286,7 @@ private fun NoTabsView(onNewTab: () -> Unit, onIncognito: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         EmptyState(
-            icon = IconKind.Globe,
+            icon = Lucide.Globe,
             title = "No tabs open",
             message = "Open a new tab to start browsing.",
         )
@@ -304,7 +311,7 @@ private fun BrowserMenu(vm: BrowserViewModel, tab: Tab?) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         MenuIconAction(
-            icon = IconKind.Back,
+            icon = Lucide.ArrowLeft,
             label = "Back",
             onClick = {
                 vm.menuOpen = false
@@ -312,7 +319,7 @@ private fun BrowserMenu(vm: BrowserViewModel, tab: Tab?) {
             },
         )
         MenuIconAction(
-            icon = IconKind.Forward,
+            icon = Lucide.ArrowRight,
             label = "Forward",
             onClick = {
                 vm.menuOpen = false
@@ -320,7 +327,7 @@ private fun BrowserMenu(vm: BrowserViewModel, tab: Tab?) {
             },
         )
         MenuIconAction(
-            icon = IconKind.Reload,
+            icon = Lucide.RotateCw,
             label = "Reload",
             onClick = {
                 vm.menuOpen = false
@@ -328,7 +335,7 @@ private fun BrowserMenu(vm: BrowserViewModel, tab: Tab?) {
             },
         )
         MenuIconAction(
-            icon = if (bookmarked) IconKind.StarFilled else IconKind.Star,
+            icon = Lucide.Star,
             label = if (bookmarked) "Saved" else "Bookmark",
             onClick = { vm.toggleBookmark() },
         )
@@ -336,15 +343,15 @@ private fun BrowserMenu(vm: BrowserViewModel, tab: Tab?) {
 
     NimbusDivider(Modifier.padding(vertical = 6.dp))
 
-    MenuRow(label = "New tab", icon = IconKind.Plus, onClick = { vm.newTab() })
-    MenuRow(label = "New incognito tab", icon = IconKind.Incognito, onClick = { vm.newIncognitoTab() })
-    MenuRow(label = "Bookmarks", icon = IconKind.Bookmark, onClick = { vm.showOverlay(Overlay.Bookmarks) })
-    MenuRow(label = "History", icon = IconKind.History, onClick = { vm.showOverlay(Overlay.History) })
-    MenuRow(label = "Downloads", icon = IconKind.Download, onClick = { vm.showOverlay(Overlay.Downloads) })
-    MenuRow(label = "Find in page", icon = IconKind.Find, onClick = { vm.openFind() })
+    MenuRow(label = "New tab", icon = Lucide.Plus, onClick = { vm.newTab() })
+    MenuRow(label = "New incognito tab", icon = Lucide.VenetianMask, onClick = { vm.newIncognitoTab() })
+    MenuRow(label = "Bookmarks", icon = Lucide.Bookmark, onClick = { vm.showOverlay(Overlay.Bookmarks) })
+    MenuRow(label = "History", icon = Lucide.History, onClick = { vm.showOverlay(Overlay.History) })
+    MenuRow(label = "Downloads", icon = Lucide.Download, onClick = { vm.showOverlay(Overlay.Downloads) })
+    MenuRow(label = "Find in page", icon = Lucide.TextSearch, onClick = { vm.openFind() })
     MenuRow(
         label = "Desktop site",
-        icon = IconKind.Desktop,
+        icon = Lucide.Monitor,
         onClick = { vm.toggleDesktopMode() },
         tint = colors.text,
         trailing = {
@@ -353,11 +360,11 @@ private fun BrowserMenu(vm: BrowserViewModel, tab: Tab?) {
     )
     MenuRow(
         label = "Share",
-        icon = IconKind.Share,
+        icon = Lucide.Share2,
         onClick = { vm.shareActivePage() },
         tint = if (tab == null || tab.url.isBlank()) colors.textTertiary else colors.text,
     )
 
     NimbusDivider(Modifier.padding(vertical = 6.dp))
-    MenuRow(label = "Settings", icon = IconKind.Settings, onClick = { vm.showOverlay(Overlay.Settings) })
+    MenuRow(label = "Settings", icon = Lucide.Settings, onClick = { vm.showOverlay(Overlay.Settings) })
 }
