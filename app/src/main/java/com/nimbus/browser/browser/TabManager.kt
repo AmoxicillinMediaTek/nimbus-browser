@@ -203,6 +203,9 @@ class TabManager(
         tab.favicon = null
         tab.hasLoadedContent = true
         tab.isLoading = true
+        // A background tab is loaded when it is (re)attached; the active one loads right away.
+        val existing = tab.webView
+        if (existing != null) existing.loadUrl(target)
         if (tab.id == activeTabId) webViewGeneration++
         scheduleSessionSave()
     }
@@ -365,19 +368,18 @@ class TabManager(
         applySettings(webView, tab, settingsRepository.snapshot())
 
         val saved = tab.savedState
-        var restoreFailed = false
+        var restored = false
         if (saved != null) {
-            val restored = try {
+            val state = try {
                 webView.restoreState(saved)
             } catch (_: Exception) {
                 null
             } finally {
                 tab.savedState = null
             }
-            restoreFailed = restored == null
+            restored = state != null
         }
-        if (restoreFailed) tab.hasLoadedContent = false
-        if (!tab.showStartPage && !tab.hasLoadedContent && tab.url.isNotBlank()) {
+        if (!restored && !tab.showStartPage && tab.url.isNotBlank()) {
             tab.hasLoadedContent = true
             tab.isLoading = true
             webView.loadUrl(tab.url)
