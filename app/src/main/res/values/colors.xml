@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nimbus_window_background">#F4F5F8</color>
+    <color name="nimbus_accent">#2B6CF6</color>
+    <color name="ic_launcher_background">#2B6CF6</color>
+</resources>

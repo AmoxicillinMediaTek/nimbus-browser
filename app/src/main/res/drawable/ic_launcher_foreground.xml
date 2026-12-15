@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Nimbus cloud mark, drawn inside the adaptive icon safe zone. -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50,31.5m-15,0a15,15 0,1 0,30 0a15,15 0,1 0,-30 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,56m-11.5,0a11.5,11.5 0,1 0,23 0a11.5,11.5 0,1 0,-23 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M65.5,55m-12.5,0a12.5,12.5 0,1 0,25 0a12.5,12.5 0,1 0,-25 0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M35,54.5h32.5a9,9 0,0 1,9 9v0a9,9 0,0 1,-9 9h-32.5a9,9 0,0 1,-9 -9v0a9,9 0,0 1,9 -9z" />
+
+    <!-- A small slash of sky behind the cloud for character. -->
+    <path
+        android:fillColor="#8FB4FF"
+        android:pathData="M44,71h26a4,4 0,0 1,0 8h-26a4,4 0,0 1,0 -8z" />
+</vector>
